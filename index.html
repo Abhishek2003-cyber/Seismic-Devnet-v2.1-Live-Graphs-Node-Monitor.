@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seismic Devnet Command Center v2.1</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* --- CSS STYLING (Cyberpunk Theme - Same as before) --- */
+        :root {
+            --bg-color: #050505;
+            --card-bg: #111;
+            --neon-green: #00ff41;
+            --neon-blue: #00f3ff;
+            --neon-purple: #9d00ff; /* New for Balance */
+            --neon-red: #ff3333;
+            --text-color: #e0e0e0;
+            --border-color: #333;
+            --font-mono: 'Courier New', Courier, monospace;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-mono);
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 40px 20px;
+            background-image: 
+                linear-gradient(rgba(0, 255, 65, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 65, 0.03) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .container { width: 100%; max-width: 900px; }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            text-shadow: 0 0 15px rgba(0, 255, 65, 0.3);
+            margin-bottom: 10px;
+        }
+
+        .subtitle { font-size: 0.9rem; color: #888; }
+
+        /* --- GRID SYSTEM --- */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        /* Span full width */
+        .full-width { grid-column: span 2; }
+
+        @media (max-width: 700px) {
+            .dashboard-grid { grid-template-columns: 1fr; }
+            .full-width { grid-column: span 1; }
+        }
+
+        /* --- CARDS --- */
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 20px;
+            border-radius: 6px;
+            position: relative;
+            transition: 0.3s;
+        }
+
+        .card:hover {
+            border-color: var(--neon-green);
+            box-shadow: 0 0 10px rgba(0, 255, 65, 0.1);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            color: var(--neon-green);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+
+        .metric-value {
+            font-size: 1.8rem;
+            color: white;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .metric-label { font-size: 0.8rem; color: #666; }
+
+        /* --- STATUS DOTS --- */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            background: rgba(255,255,255,0.05);
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+        }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: #555; margin-right: 8px; }
+        .online { background: var(--neon-green); box-shadow: 0 0 8px var(--neon-green); animation: pulse 2s infinite; }
+        .offline { background: var(--neon-red); }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(0, 255, 65, 0.7); }
+            70% { box-shadow: 0 0 0 6px rgba(0, 255, 65, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 255, 65, 0); }
+        }
+
+        /* --- BUTTONS --- */
+        .btn {
+            background: transparent;
+            border: 1px solid var(--neon-green);
+            color: var(--neon-green);
+            padding: 10px 15px;
+            cursor: pointer;
+            font-family: inherit;
+            text-transform: uppercase;
+            font-weight: bold;
+            transition: 0.3s;
+            width: 100%;
+            margin-top: 10px;
+        }
+        .btn:hover { background: var(--neon-green); color: black; box-shadow: 0 0 15px rgba(0, 255, 65, 0.3); }
+        
+        .btn-secondary { border-color: var(--neon-blue); color: var(--neon-blue); }
+        .btn-secondary:hover { background: var(--neon-blue); color: black; box-shadow: 0 0 15px rgba(0, 243, 255, 0.3); }
+
+        .btn-purple { border-color: var(--neon-purple); color: var(--neon-purple); }
+        .btn-purple:hover { background: var(--neon-purple); color: white; box-shadow: 0 0 15px rgba(157, 0, 255, 0.3); }
+
+        /* --- INPUT FIELDS --- */
+        .input-group { display: flex; gap: 10px; margin-top: 10px; }
+        input {
+            width: 100%;
+            background: #000;
+            border: 1px solid #333;
+            color: white;
+            padding: 10px;
+            font-family: inherit;
+            outline: none;
+        }
+        input:focus { border-color: var(--neon-green); }
+
+        /* --- NEW: GRAPH CONTAINER --- */
+        .graph-wrapper {
+            position: relative;
+            height: 180px;
+            width: 100%;
+            margin-top: 15px;
+            border: 1px solid #222;
+            background: rgba(0,0,0,0.3);
+        }
+
+        /* --- QUICK LINKS GRID --- */
+        .quick-links {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .link-item {
+            text-align: center;
+            background: #1a1a1a;
+            padding: 15px;
+            text-decoration: none;
+            color: #aaa;
+            border: 1px solid #333;
+            font-size: 0.8rem;
+            transition: 0.3s;
+        }
+        .link-item:hover { border-color: white; color: white; background: #222; }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <img src= "seismic.png" alt="Seismic Devnet Logo" style="height: 80px; margin-right: 10px;">
+            <h1>Seismic Devnet <span style="font-size: 1rem; color:var(--neon-green)">v2.1</span></h1>
+            <div class="subtitle">Live Graphs & Node Monitor</div>
+        </header>
+
+        <div class="dashboard-grid">
+            
+            <div class="card">
+                <div class="card-header">
+                    <span>System Status</span>
+                    <span>RPC</span>
+                </div>
+                <div class="status-badge">
+                    <span id="status-dot" class="dot"></span>
+                    <span id="status-text">CONNECTING...</span>
+                </div>
+                <div class="metric-value" id="block-height">---</div>
+                <div class="metric-label">CURRENT BLOCK HEIGHT</div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <span>Integration</span>
+                    <span>WEB3</span>
+                </div>
+                <p style="font-size: 0.85rem; color: #aaa; margin-bottom: 15px;">
+                    Auto-configure MetaMask for Seismic Devnet.
+                </p>
+                <button class="btn" onclick="addNetwork()">Connect Wallet</button>
+            </div>
+
+            <div class="card full-width">
+                <div class="card-header">
+                    <span>Network Activity</span>
+                    <span>LIVE GRAPH</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: end;">
+                    <div>
+                        <div class="metric-value" style="color: var(--neon-blue); font-size: 1.5rem;">
+                            <span id="gas-used">---</span> <span style="font-size: 0.8rem;">Gas Used</span>
+                        </div>
+                        <div class="metric-label">NETWORK TRAFFIC (Last Block)</div>
+                    </div>
+                    <div style="text-align: right;">
+                         <span style="font-size: 0.8rem; color: #666;">ID: 5124</span>
+                    </div>
+                </div>
+                
+                <div class="graph-wrapper">
+                    <canvas id="networkChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card full-width">
+                <div class="card-header">
+                    <span>Balance Tracker</span>
+                    <span style="color: var(--neon-purple)">WALLET MONITOR</span>
+                </div>
+                <div class="input-group">
+                    <input type="text" id="wallet-address" placeholder="Enter Wallet Address (0x...)" />
+                    <button class="btn btn-secondary" style="width: auto; margin-top:0;" onclick="checkBalanceOnce()">SCAN</button>
+                    <button class="btn btn-purple" style="width: auto; margin-top:0;" onclick="startBalanceTracking()">START LIVE</button>
+                </div>
+                
+                <div style="margin-top: 10px; font-weight: bold; color: var(--neon-purple);" id="balance-result">
+                    Waiting for input...
+                </div>
+
+                <div class="graph-wrapper">
+                    <canvas id="balanceChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card full-width">
+                <div class="card-header">
+                    <span>Quick Navigation</span>
+                    <span>EXTERNAL</span>
+                </div>
+                <div class="quick-links">
+                    <a href="https://faucet-2.seismicdev.net/" target="_blank" class="link-item">
+                        🚰 FAUCET<br><span style="font-size:0.7rem; color:#555">Get Test ETH</span>
+                    </a>
+                    <a href="https://explorer-2.seismicdev.net/" target="_blank" class="link-item">
+                        🔍 EXPLORER<br><span style="font-size:0.7rem; color:#555">View Txns</span>
+                    </a>
+                    <a href="https://github.com/SeismicSystems/seismic-starter" target="_blank" class="link-item">
+                        📦 GITHUB<br><span style="font-size:0.7rem; color:#555">Starter Repo</span>
+                    </a>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        const RPC_URL = "https://node-2.seismicdev.net/rpc";
+        const CHAIN_ID_HEX = '0x1404'; // 5124
+        
+        // --- 1. SETUP CHARTS ---
+        // Network Chart (Blue)
+        const ctxNet = document.getElementById('networkChart').getContext('2d');
+        const gradientNet = ctxNet.createLinearGradient(0, 0, 0, 300);
+        gradientNet.addColorStop(0, 'rgba(0, 243, 255, 0.4)');
+        gradientNet.addColorStop(1, 'rgba(0, 243, 255, 0)');
+
+        const networkChart = new Chart(ctxNet, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Gas Used',
+                    data: [],
+                    borderColor: '#00f3ff',
+                    backgroundColor: gradientNet,
+                    borderWidth: 2,
+                    pointRadius: 0,
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { x: { display: false }, y: { grid: { color: '#222' }, ticks: { color: '#666' } } },
+                animation: false // Disable animation for instant updates
+            }
+        });
+
+        // Balance Chart (Purple)
+        const ctxBal = document.getElementById('balanceChart').getContext('2d');
+        const gradientBal = ctxBal.createLinearGradient(0, 0, 0, 300);
+        gradientBal.addColorStop(0, 'rgba(157, 0, 255, 0.4)');
+        gradientBal.addColorStop(1, 'rgba(157, 0, 255, 0)');
+
+        const balanceChart = new Chart(ctxBal, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'ETH Balance',
+                    data: [],
+                    borderColor: '#9d00ff',
+                    backgroundColor: gradientBal,
+                    borderWidth: 2,
+                    pointBackgroundColor: '#fff',
+                    fill: true,
+                    tension: 0.1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { x: { display: false }, y: { grid: { color: '#222' }, ticks: { color: '#666' } } }
+            }
+        });
+
+        // --- UTILITIES ---
+        const rpcCall = async (method, params = []) => {
+            try {
+                const response = await fetch(RPC_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ jsonrpc: "2.0", method: method, params: params, id: 1 })
+                });
+                return await response.json();
+            } catch (e) { return null; }
+        };
+
+        // --- 2. SYSTEM MONITOR LOOP (Network Graph) ---
+        async function updateDashboard() {
+            // Get Block Height
+            const blockData = await rpcCall("eth_blockNumber");
+            if(blockData && blockData.result) {
+                const blockHex = blockData.result;
+                document.getElementById('block-height').innerText = "#" + parseInt(blockHex, 16);
+                document.getElementById('status-dot').className = "dot online";
+                document.getElementById('status-text').innerText = "SYSTEM ONLINE";
+
+                // Get Block Details for Graph (Gas Used is better visually than Gas Price)
+                const blockDetails = await rpcCall("eth_getBlockByNumber", [blockHex, false]);
+                if(blockDetails && blockDetails.result) {
+                    const gasUsed = parseInt(blockDetails.result.gasUsed, 16);
+                    document.getElementById('gas-used').innerText = (gasUsed / 1000).toFixed(1) + "k";
+                    
+                    // Update Chart
+                    networkChart.data.labels.push("");
+                    networkChart.data.datasets[0].data.push(gasUsed);
+                    if(networkChart.data.labels.length > 20) {
+                        networkChart.data.labels.shift();
+                        networkChart.data.datasets[0].data.shift();
+                    }
+                    networkChart.update();
+                }
+            } else {
+                document.getElementById('status-dot').className = "dot offline";
+                document.getElementById('status-text').innerText = "OFFLINE";
+            }
+        }
+
+        // --- 3. BALANCE SCANNER LOGIC ---
+        // Simple Scan
+        async function checkBalanceOnce() {
+            const address = document.getElementById('wallet-address').value;
+            const resBox = document.getElementById('balance-result');
+            if(!address || !address.startsWith('0x')) { resBox.innerText = "❌ Invalid Address"; return; }
+            
+            resBox.innerText = "Scanning...";
+            const data = await rpcCall("eth_getBalance", [address, "latest"]);
+            if(data && data.result) {
+                const eth = (parseInt(data.result, 16) / 10**18).toFixed(4);
+                resBox.innerText = `💰 Balance: ${eth} ETH`;
+                resBox.style.color = "var(--neon-blue)";
+            }
+        }
+
+        // Live Tracking Loop
+        let balanceInterval = null;
+        async function startBalanceTracking() {
+            const address = document.getElementById('wallet-address').value;
+            const resBox = document.getElementById('balance-result');
+            
+            if(!address || !address.startsWith('0x')) { 
+                resBox.innerText = "❌ Invalid Address"; 
+                return; 
+            }
+
+            // Stop existing loop if any
+            if(balanceInterval) clearInterval(balanceInterval);
+
+            resBox.innerText = "Starting Live Monitor...";
+            resBox.style.color = "var(--neon-purple)";
+            
+            // Clear Chart
+            balanceChart.data.labels = [];
+            balanceChart.data.datasets[0].data = [];
+            balanceChart.update();
+
+            // Loop function
+            const track = async () => {
+                const data = await rpcCall("eth_getBalance", [address, "latest"]);
+                if(data && data.result) {
+                    const eth = (parseInt(data.result, 16) / 10**18).toFixed(4);
+                    resBox.innerText = `🔴 LIVE: ${eth} ETH`;
+                    
+                    // Update Graph
+                    const time = new Date().toLocaleTimeString();
+                    balanceChart.data.labels.push(time);
+                    balanceChart.data.datasets[0].data.push(eth);
+                    if(balanceChart.data.labels.length > 15) {
+                        balanceChart.data.labels.shift();
+                        balanceChart.data.datasets[0].data.shift();
+                    }
+                    balanceChart.update();
+                }
+            };
+
+            track(); // Run immediately
+            balanceInterval = setInterval(track, 3000); // Then every 3s
+        }
+
+        // --- 4. WALLET CONNECT ---
+        async function addNetwork() {
+            if (window.ethereum) {
+                try {
+                    await window.ethereum.request({
+                        method: 'wallet_addEthereumChain',
+                        params: [{
+                            chainId: CHAIN_ID_HEX,
+                            chainName: 'Seismic Devnet',
+                            nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
+                            rpcUrls: [RPC_URL],
+                            blockExplorerUrls: ['https://explorer-2.seismicdev.net/']
+                        }],
+                    });
+                    alert("✅ Connected to Seismic Devnet!");
+                } catch (error) { alert("❌ Error: " + error.message); }
+            } else { alert("⚠️ MetaMask not detected."); }
+        }
+
+        // --- INIT ---
+        updateDashboard();
+        setInterval(updateDashboard, 4000); // System Monitor runs every 4s
+
+    </script>
+</body>
+</html>
